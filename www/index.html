@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>OKŁADZINA Mobile 1.1</title>
+<title>OKŁADZINA Mobile 1.3</title>
 <style>
   :root {
     --bg: #121218;
@@ -121,7 +121,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">OKŁADZINA <span>Mobile 1.1</span></div>
+  <div class="brand">OKŁADZINA <span>Mobile 1.3</span></div>
   <div class="hdr-btns">
     <span class="shield-pill" id="shieldPill">OGŚ OK</span>
     <button class="btn-sm" id="btnTheme" onclick="toggleTheme()">☀/☾</button>
@@ -236,7 +236,7 @@
       </div>
       <div class="sec-title">Informacje</div>
       <div style="font-size:12px; color:var(--muted); line-height:1.5">
-        <strong>OKŁADZINA Mobile 1.1.0</strong> (Android)<br>
+        <strong>OKŁADZINA Mobile 1.3.0</strong> (Android)<br>
         Twórca: <strong>OGŚ</strong> (github.com/mcogs-prog)<br>
         Dotknij dowolnego kafelka na podglądzie, aby go zaznaczyć. Dwuklik otwiera galerię zdjęć.
       </div>
@@ -405,20 +405,44 @@ async function searchOnline() {
   }
 }
 
-function addOnlineImage(url, title) {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    const n = getSlotCount();
-    ensureTiles(n);
-    tiles[selectedIdx] = { title, img };
-    selectedIdx = Math.min(n - 1, selectedIdx + 1);
-    updateSelLabel();
-    render();
-    showToast('Dodano: ' + title);
-  };
-  img.onerror = () => showToast('Nie udało się pobrać tej okładki.');
-  img.src = url;
+async function addOnlineImage(url, title) {
+  showToast('Pobieram okładkę...');
+  try {
+    const resp = await fetch(url, { mode: 'cors' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const blob = await resp.blob();
+    const dataUrl = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(blob);
+    });
+    const img = new Image();
+    img.onload = () => {
+      const n = getSlotCount();
+      ensureTiles(n);
+      tiles[selectedIdx] = { title, img };
+      selectedIdx = Math.min(n - 1, selectedIdx + 1);
+      updateSelLabel();
+      render();
+      showToast('Dodano: ' + title);
+    };
+    img.src = dataUrl;
+  } catch (e) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const n = getSlotCount();
+      ensureTiles(n);
+      tiles[selectedIdx] = { title, img };
+      selectedIdx = Math.min(n - 1, selectedIdx + 1);
+      updateSelLabel();
+      render();
+      showToast('Dodano: ' + title);
+    };
+    img.onerror = () => showToast('Nie udało się pobrać tej okładki.');
+    img.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+  }
 }
 
 // Renderowanie planszy na HTML5 Canvas
@@ -625,17 +649,64 @@ document.getElementById('boardCanvas').addEventListener('click', e => {
   }
 });
 
-function exportImage(fmt = 'png') {
-  render(true);
-  const canvas = document.getElementById('boardCanvas');
-  const mime = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
-  const url = canvas.toDataURL(mime, 0.94);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'okladzina_mobile.' + fmt;
-  a.click();
-  render(false);
-  showToast('Zapisano obraz (' + fmt.toUpperCase() + ').');
+function getCapPlugins() {
+  return (window.Capacitor && window.Capacitor.Plugins) ? window.Capacitor.Plugins : {};
+}
+
+async function exportImage(fmt = 'png') {
+  try {
+    render(true);
+    const canvas = document.getElementById('boardCanvas');
+    const mime = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
+    const dataUrl = canvas.toDataURL(mime, 0.94);
+    render(false);
+
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const fileName = 'okladzina_' + stamp + '.' + fmt;
+    const { Filesystem, Share } = getCapPlugins();
+
+    if (Filesystem) {
+      const base64Data = dataUrl.split(',')[1];
+      // 1. Zapis do CACHE (zawsze działa bez uprawnień na Android 10-15)
+      const cached = await Filesystem.writeFile({
+        path: fileName,
+        data: base64Data,
+        directory: 'CACHE'
+      });
+
+      // 2. Próba trwałego zapisu do Dokumenty/OKLADZINA
+      let savedDocs = false;
+      try {
+        await Filesystem.writeFile({
+          path: 'OKLADZINA/' + fileName,
+          data: base64Data,
+          directory: 'DOCUMENTS',
+          recursive: true
+        });
+        savedDocs = true;
+      } catch (e) {}
+
+      showToast(savedDocs ? ('Zapisano: Dokumenty/OKLADZINA/' + fileName) : 'Gotowe — wybierz Galeria / Zapisz');
+
+      if (Share) {
+        await Share.share({
+          title: 'OKŁADZINA',
+          files: [cached.uri],
+          dialogTitle: 'Zapisz w Galerii lub udostępnij'
+        });
+      }
+      return;
+    }
+
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName;
+    a.click();
+    showToast('Zapisano obraz (' + fmt.toUpperCase() + ').');
+  } catch (err) {
+    render(false);
+    alert('Błąd eksportu: ' + (err && err.message ? err.message : err));
+  }
 }
 
 function copyTextList() {
@@ -653,40 +724,42 @@ async function shareToFacebook() {
   const n = getSlotCount();
   const lines = tiles.slice(0, n).map((t, i) => t.title ? `${i + 1}. ${t.title}` : '').filter(Boolean);
   const caption = title + (lines.length ? '\n\n' + lines.join('\n') : '') + '\n\n#OKŁADZINA #OGŚ';
+  const dataUrl = canvas.toDataURL('image/png', 0.95);
+  render(false);
 
   try {
     if (navigator.clipboard) await navigator.clipboard.writeText(caption);
   } catch (e) {}
 
-  canvas.toBlob(async blob => {
-    render(false);
-    if (!blob) { showToast('Błąd generowania obrazu.'); return; }
-    const file = new File([blob], 'okladzina_facebook.png', { type: 'image/png' });
-
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: title,
-          text: caption
-        });
-        showToast('Opis skopiowany — wklej go w poście na Facebooku.');
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
+  const { Filesystem, Share } = getCapPlugins();
+  if (Filesystem && Share) {
+    try {
+      const base64Data = dataUrl.split(',')[1];
+      const saved = await Filesystem.writeFile({
+        path: 'okladzina_facebook.png',
+        data: base64Data,
+        directory: 'CACHE'
+      });
+      showToast('Opis skopiowany — wybierz Facebook w oknie udostępniania.');
+      await Share.share({
+        title: title,
+        text: caption,
+        files: [saved.uri],
+        dialogTitle: 'Udostępnij planszę na Facebooku'
+      });
+      return;
+    } catch (err) {
+      if (err && String(err).toLowerCase().includes('cancel')) return;
+      showToast('Błąd udostępniania: ' + (err.message || err));
+      return;
     }
+  }
 
-    // Fallback: zapisz plik i otwórz Facebooka
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'okladzina_facebook.png';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    showToast('Zapisano obraz i skopiowano opis. Otwieram Facebooka...');
-    window.open('https://m.facebook.com/', '_blank');
-  }, 'image/png', 0.95);
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = 'okladzina_facebook.png';
+  a.click();
+  showToast('Zapisano obraz i skopiowano opis.');
 }
 
 render();
