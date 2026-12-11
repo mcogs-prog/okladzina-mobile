@@ -1,1 +1,84 @@
+name: Build & Release OKŁADZINA Android APK
 
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobierz kod repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Konfiguracja Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Instalacja zależności Capacitor
+        run: npm install
+
+      - name: Generowanie projektu Android
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Podmiana ikony aplikacji OKŁADZINA
+        run: |
+          python3 - << 'EOF'
+          import os
+          from PIL import Image, ImageDraw
+          if os.path.isfile("www/icon-512.png"):
+              src = Image.open("www/icon-512.png").convert("RGBA")
+          else:
+              src = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+              draw = ImageDraw.Draw(src)
+              draw.rounded_rectangle([16, 16, 496, 496], radius=76, fill=(16, 17, 26, 255), outline=(92, 225, 230, 255), width=14)
+              colors = [(79,140,255,255),(255,95,109,255),(255,195,113,255),(56,239,125,255),(161,140,209,255),(251,194,235,255),(240,147,251,255),(79,172,254,255),(250,112,154,255)]
+              for idx in range(9):
+                  r, c = divmod(idx, 3)
+                  x, y = 60 + c * 132, 60 + r * 132
+                  draw.rounded_rectangle([x, y, x + 114, y + 114], radius=18, fill=colors[idx])
+          sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96, "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
+          for folder, sz in sizes.items():
+              d = os.path.join("android/app/src/main/res", folder)
+              if os.path.isdir(d):
+                  resized = src.resize((sz, sz), Image.Resampling.LANCZOS)
+                  for name in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                      resized.save(os.path.join(d, name), "PNG")
+          EOF
+
+      - name: Kompilacja pliku APK (Gradle)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../OKLADZINA_Mobile_1.1.0.apk
+
+      - name: Zapisz plik APK jako Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OKLADZINA_Mobile_1.1.0_APK
+          path: OKLADZINA_Mobile_1.1.0.apk
+
+      - name: Opublikuj gotowy instalator APK w GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0
+          name: OKŁADZINA Mobile 1.1.0 (Android APK)
+          body: |
+            ## OKŁADZINA Mobile 1.1.0 (Android)
+            Gotowy plik instalacyjny **`.apk`** do pobrania bezpośrednio na smartfon.
+            - Układy: 3×3, 4×4, 5×5, Mozaika, Podium TOP 3, Rok (12 m.), Plakat.
+            - Publikacja plansz na **Facebooku** (udostępnianie obrazu + automatyczne kopiowanie opisu do schowka).
+            - Ambient Blur, filtry, nakładki (Pudełko CD, Polaroid) i Tarcza OGŚ.
+          files: OKLADZINA_Mobile_1.1.0.apk
