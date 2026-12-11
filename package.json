@@ -1,0 +1,14 @@
+{
+  "name": "okladzina-mobile",
+  "version": "1.1.0",
+  "description": "OKŁADZINA Mobile — Kreator plansz okładek na Androida z udostępnianiem na Facebooku (OGŚ)",
+  "private": true,
+  "scripts": {
+    "sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}

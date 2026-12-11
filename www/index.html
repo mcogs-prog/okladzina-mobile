@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>OKŁADZINA Mobile 1.1</title>
+<style>
+  :root {
+    --bg: #121218;
+    --panel: #1b1b24;
+    --card: #242430;
+    --border: #333344;
+    --text: #f2f2f7;
+    --muted: #9898aa;
+    --accent: #4f8cff;
+    --accent2: #2b5b46;
+  }
+  body.light {
+    --bg: #f1f3f8;
+    --panel: #ffffff;
+    --card: #e8ecf4;
+    --border: #cfd6e4;
+    --text: #181a22;
+    --muted: #646c7d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  }
+  header {
+    height: 52px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    flex-shrink: 0;
+  }
+  .brand { font-weight: 800; font-size: 16px; color: var(--accent); letter-spacing: 0.4px; }
+  .brand span { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
+  .hdr-btns { display: flex; gap: 6px; align-items: center; }
+  button, select, input {
+    font-family: inherit; font-size: 13px; color: var(--text);
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 10px; outline: none;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:active { opacity: 0.8; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-fb { background: #1877F2; border-color: #1877F2; color: #fff; }
+  .btn-green { background: #1e5c40; border-color: #2d8a60; color: #fff; }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+  main {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .preview-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 10px; overflow: auto; background: var(--bg); position: relative;
+  }
+  #boardCanvas {
+    max-width: 100%; max-height: 100%; border-radius: 6px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45); touch-action: manipulation;
+  }
+
+  .drawer {
+    height: 44dvh; min-height: 240px; max-height: 360px;
+    background: var(--panel); border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .tab-content {
+    flex: 1; overflow-y: auto; padding: 12px; display: none;
+  }
+  .tab-content.active { display: block; }
+  .sec-title {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.6px; margin: 10px 0 6px;
+  }
+  .sec-title:first-child { margin-top: 0; }
+  .row { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+
+  .search-list {
+    display: flex; flex-direction: column; gap: 6px; margin-top: 8px;
+  }
+  .search-item {
+    display: flex; align-items: center; gap: 10px; padding: 6px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+  }
+  .search-item img { width: 42px; height: 42px; border-radius: 4px; object-fit: cover; flex-shrink: 0; }
+  .search-item span { font-size: 12.5px; line-height: 1.25; }
+
+  nav.tabs {
+    height: 50px; background: var(--panel); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0;
+  }
+  nav.tabs button {
+    border: none; border-radius: 0; background: transparent;
+    color: var(--muted); font-size: 12px; border-top: 2px solid transparent;
+  }
+  nav.tabs button.active {
+    color: var(--accent); border-top-color: var(--accent); background: var(--card);
+  }
+  .toast {
+    position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+    background: rgba(20, 22, 30, 0.94); color: #fff; padding: 8px 14px;
+    border-radius: 20px; font-size: 12px; border: 1px solid var(--accent);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 99;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+  label.chk { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; cursor: pointer; }
+  label.chk input { width: 18px; height: 18px; flex: 0 0 auto; }
+  .shield-pill {
+    font-size: 10.5px; padding: 3px 8px; border-radius: 12px;
+    background: #173828; color: #a7f3d0; border: 1px solid #2d7a54;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">OKŁADZINA <span>Mobile 1.1</span></div>
+  <div class="hdr-btns">
+    <span class="shield-pill" id="shieldPill">OGŚ OK</span>
+    <button class="btn-sm" id="btnTheme" onclick="toggleTheme()">☀/☾</button>
+    <button class="btn-sm btn-primary" onclick="exportImage()">Zapisz PNG</button>
+  </div>
+</header>
+
+<main>
+  <div class="preview-wrap">
+    <canvas id="boardCanvas" width="1080" height="1080"></canvas>
+  </div>
+
+  <div class="drawer">
+    <!-- TAB 1: UKŁAD -->
+    <div id="tab-layout" class="tab-content active">
+      <div class="sec-title">Tryb i siatka planszy</div>
+      <div class="grid-4">
+        <button onclick="setPreset('3x3')">3×3</button>
+        <button onclick="setPreset('4x4')">4×4</button>
+        <button onclick="setPreset('5x5')">5×5</button>
+        <button onclick="setPreset('mosaic')">Mozaika</button>
+      </div>
+      <div class="grid-3">
+        <button onclick="setPreset('podium')">Podium 3</button>
+        <button onclick="setPreset('year12')">Rok (12)</button>
+        <button onclick="setPreset('spotlight')">Plakat</button>
+      </div>
+
+      <div class="sec-title">Zaznaczony kafelek (<span id="selSlotLabel">#1</span>)</div>
+      <div class="grid-3">
+        <button class="btn-primary" onclick="document.getElementById('fileSingle').click()">+ Galeria</button>
+        <button onclick="editSelectedTitle()">Podpis</button>
+        <button onclick="clearSelectedTile()">Usuń</button>
+      </div>
+      <div class="grid-2">
+        <button onclick="document.getElementById('fileMulti').click()">+ Wiele zdjęć</button>
+        <button onclick="shuffleTiles()">Wymieszaj</button>
+      </div>
+      <input type="file" id="fileSingle" accept="image/*" style="display:none" onchange="handleSingleFile(event)">
+      <input type="file" id="fileMulti" accept="image/*" multiple style="display:none" onchange="handleMultiFiles(event)">
+
+      <div class="sec-title">Tytuł i stopka</div>
+      <div class="row">
+        <input id="chartTitle" value="Moje ulubione płyty" placeholder="Tytuł planszy" oninput="render()">
+      </div>
+      <div class="row">
+        <input id="footerText" value="OKŁADZINA Mobile • OGŚ" placeholder="Stopka" oninput="render()">
+      </div>
+    </div>
+
+    <!-- TAB 2: WYGLĄD -->
+    <div id="tab-style" class="tab-content">
+      <div class="sec-title">Format eksportu</div>
+      <div class="row">
+        <select id="exportFormat" onchange="render()">
+          <option value="1080x1080">Kwadrat (1080×1080)</option>
+          <option value="1080x1920">Story / Rolka (1080×1920)</option>
+          <option value="1920x1080">Full HD (1920×1080)</option>
+        </select>
+        <select id="filterMode" onchange="render()">
+          <option value="none">Oryginał</option>
+          <option value="grayscale(100%)">Czarno-biały</option>
+          <option value="sepia(85%)">Sepia / Retro</option>
+          <option value="contrast(135%)">Wysoki kontrast</option>
+        </select>
+      </div>
+
+      <div class="sec-title">Kolory i efekty</div>
+      <div class="row">
+        <input type="color" id="bgColor" value="#0e0e14" onchange="render()" title="Tło">
+        <input type="color" id="fgColor" value="#f2f2f7" onchange="render()" title="Tekst">
+        <select id="overlayStyle" onchange="render()">
+          <option value="none">Bez nakładki</option>
+          <option value="cd">Pudełko CD</option>
+          <option value="polaroid">Polaroid</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="chkAmbient" checked onchange="render()"> Rozmyte tło z okładek (Ambient Blur)</label>
+      <label class="chk"><input type="checkbox" id="chkNumbers" onchange="render()"> Pokaż numerki (#1, #2...) na okładkach</label>
+      <label class="chk"><input type="checkbox" id="chkList" checked onchange="render()"> Pokaż listę tytułów pod siatką</label>
+    </div>
+
+    <!-- TAB 3: SZUKAJ ONLINE -->
+    <div id="tab-search" class="tab-content">
+      <div class="sec-title">Szukaj okładek online</div>
+      <div class="row">
+        <select id="searchSource" style="flex:0 0 115px">
+          <option value="itunes">Muzyka</option>
+          <option value="movie">Filmy</option>
+          <option value="books">Książki</option>
+        </select>
+        <input id="searchInput" placeholder="Wykonawca lub album..." onkeydown="if(event.key==='Enter')searchOnline()">
+        <button class="btn-primary" style="flex:0 0 72px" onclick="searchOnline()">Szukaj</button>
+      </div>
+      <div id="searchStatus" style="font-size:11.5px; color:var(--muted)">Dotknij wyniku, aby dodać go na zaznaczony kafelek.</div>
+      <div id="searchResults" class="search-list"></div>
+    </div>
+
+    <!-- TAB 4: EKSPORT I OPCJE -->
+    <div id="tab-export" class="tab-content">
+      <div class="sec-title">Eksport i udostępnianie</div>
+      <div class="grid-2">
+        <button class="btn-primary" onclick="exportImage('png')">Zapisz PNG</button>
+        <button class="btn-green" onclick="exportImage('jpg')">Zapisz JPG</button>
+      </div>
+      <div class="row">
+        <button class="btn-fb" onclick="shareToFacebook()">Udostępnij na Facebooku</button>
+      </div>
+      <div class="grid-2">
+        <button onclick="copyTextList()">Kopiuj listę tekstową</button>
+        <button onclick="clearAll()">Wyczyść planszę</button>
+      </div>
+      <div class="sec-title">Informacje</div>
+      <div style="font-size:12px; color:var(--muted); line-height:1.5">
+        <strong>OKŁADZINA Mobile 1.1.0</strong> (Android)<br>
+        Twórca: <strong>OGŚ</strong> (github.com/mcogs-prog)<br>
+        Dotknij dowolnego kafelka na podglądzie, aby go zaznaczyć. Dwuklik otwiera galerię zdjęć.
+      </div>
+    </div>
+  </div>
+</main>
+
+<nav class="tabs">
+  <button class="active" onclick="openTab('layout', this)">Układ</button>
+  <button onclick="openTab('style', this)">Wygląd</button>
+  <button onclick="openTab('search', this)">Szukaj</button>
+  <button onclick="openTab('export', this)">Eksport</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const MONTHS_PL = ["Styczeń","Luty","Marzec","Kwiecień","Maj","Czerwiec","Lipiec","Sierpień","Wrzesień","Październik","Listopad","Grudzień"];
+let mode = '3x3';
+let cols = 3, rows = 3;
+let selectedIdx = 0;
+let tiles = [];
+let hitRects = [];
+let lastTapTime = 0, lastTapIdx = -1;
+
+function ensureTiles(n) {
+  while (tiles.length < n) tiles.push({ title: '', img: null });
+}
+function getSlotCount() {
+  if (mode === 'mosaic') return 9;
+  if (mode === 'podium') return 13;
+  if (mode === 'year12') return 12;
+  if (mode === 'spotlight') return 1;
+  return cols * rows;
+}
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+function openTab(name, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+function toggleTheme() {
+  document.body.classList.toggle('light');
+}
+function setPreset(p) {
+  mode = p;
+  if (p === '3x3') { cols = 3; rows = 3; }
+  else if (p === '4x4') { cols = 4; rows = 4; }
+  else if (p === '5x5') { cols = 5; rows = 5; }
+  else if (p === 'year12') { cols = 4; rows = 3; }
+  selectedIdx = 0;
+  updateSelLabel();
+  render();
+}
+function updateSelLabel() {
+  document.getElementById('selSlotLabel').textContent = '#' + (selectedIdx + 1);
+}
+
+// Bezpieczne ładowanie pliku z galerii (Tarcza OGŚ)
+function loadFileToTile(file, idx) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Tarcza OGŚ: odrzucono nieprawidłowy plik.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      ensureTiles(getSlotCount());
+      tiles[idx] = { title: file.name.replace(/\.[^/.]+$/, ''), img };
+      selectedIdx = Math.min(getSlotCount() - 1, idx + 1);
+      updateSelLabel();
+      render();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function handleSingleFile(e) {
+  if (e.target.files && e.target.files[0]) loadFileToTile(e.target.files[0], selectedIdx);
+  e.target.value = '';
+}
+function handleMultiFiles(e) {
+  const files = Array.from(e.target.files || []);
+  let slot = selectedIdx;
+  const max = getSlotCount();
+  files.forEach(f => {
+    if (slot < max) loadFileToTile(f, slot++);
+  });
+  e.target.value = '';
+}
+function editSelectedTitle() {
+  ensureTiles(getSlotCount());
+  const cur = tiles[selectedIdx].title || '';
+  const val = prompt('Podpis dla kafelka #' + (selectedIdx + 1) + ':', cur);
+  if (val !== null) { tiles[selectedIdx].title = val.trim(); render(); }
+}
+function clearSelectedTile() {
+  ensureTiles(getSlotCount());
+  tiles[selectedIdx] = { title: '', img: null };
+  render();
+}
+function shuffleTiles() {
+  const n = getSlotCount();
+  ensureTiles(n);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+  }
+  render();
+  showToast('Wymieszano okładki.');
+}
+function clearAll() {
+  if (!confirm('Wyczyścić całą planszę?')) return;
+  tiles = [];
+  selectedIdx = 0;
+  updateSelLabel();
+  render();
+}
+
+// Wyszukiwarka online (iTunes + OpenLibrary)
+async function searchOnline() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  const src = document.getElementById('searchSource').value;
+  const status = document.getElementById('searchStatus');
+  const list = document.getElementById('searchResults');
+  status.textContent = 'Szukam...';
+  list.innerHTML = '';
+
+  try {
+    let items = [];
+    if (src === 'books') {
+      const r = await fetch('https://openlibrary.org/search.json?q=' + encodeURIComponent(q) + '&limit=12');
+      const d = await r.json();
+      items = (d.docs || []).filter(x => x.cover_i).map(x => ({
+        title: (x.author_name ? x.author_name[0] + ' — ' : '') + x.title,
+        url: 'https://covers.openlibrary.org/b/id/' + x.cover_i + '-L.jpg'
+      }));
+    } else {
+      const entity = src === 'movie' ? 'movie' : 'album';
+      const r = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=' + entity + '&limit=12');
+      const d = await r.json();
+      items = (d.results || []).map(x => ({
+        title: (x.artistName ? x.artistName + ' — ' : '') + (x.collectionName || x.trackName || ''),
+        url: (x.artworkUrl100 || '').replace('100x100bb', '600x600bb')
+      })).filter(x => x.url);
+    }
+
+    status.textContent = 'Znaleziono: ' + items.length;
+    items.forEach(it => {
+      const div = document.createElement('div');
+      div.className = 'search-item';
+      div.innerHTML = `<img src="${it.url}" crossorigin="anonymous"><span>${it.title}</span>`;
+      div.onclick = () => addOnlineImage(it.url, it.title);
+      list.appendChild(div);
+    });
+  } catch (err) {
+    status.textContent = 'Błąd połączenia z bazą online.';
+  }
+}
+
+function addOnlineImage(url, title) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const n = getSlotCount();
+    ensureTiles(n);
+    tiles[selectedIdx] = { title, img };
+    selectedIdx = Math.min(n - 1, selectedIdx + 1);
+    updateSelLabel();
+    render();
+    showToast('Dodano: ' + title);
+  };
+  img.onerror = () => showToast('Nie udało się pobrać tej okładki.');
+  img.src = url;
+}
+
+// Renderowanie planszy na HTML5 Canvas
+function render(forExport = false) {
+  const canvas = document.getElementById('boardCanvas');
+  const ctx = canvas.getContext('2d');
+  const [W, H] = document.getElementById('exportFormat').value.split('x').map(Number);
+  canvas.width = W; canvas.height = H;
+
+  const bg = document.getElementById('bgColor').value;
+  const fg = document.getElementById('fgColor').value;
+  const title = document.getElementById('chartTitle').value.trim();
+  const footer = document.getElementById('footerText').value.trim();
+  const showNumbers = document.getElementById('chkNumbers').checked;
+  const showList = document.getElementById('chkList').checked;
+  const ambient = document.getElementById('chkAmbient').checked;
+  const filterMode = document.getElementById('filterMode').value;
+  const overlay = document.getElementById('overlayStyle').value;
+
+  const total = getSlotCount();
+  ensureTiles(total);
+
+  // Tło
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Ambient Blur
+  const firstImg = tiles.find(t => t.img)?.img;
+  if (ambient && firstImg) {
+    ctx.save();
+    ctx.filter = 'blur(42px) brightness(0.45)';
+    ctx.drawImage(firstImg, -60, -60, W + 120, H + 120);
+    ctx.restore();
+  }
+
+  const pad = Math.round(Math.min(W, H) * 0.055);
+  let topY = pad;
+
+  // Tytuł
+  if (title) {
+    ctx.fillStyle = fg;
+    ctx.font = 'bold ' + Math.round(Math.min(W, H) * 0.042) + 'px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(title, pad, topY + Math.round(Math.min(W, H) * 0.036));
+    topY += Math.round(Math.min(W, H) * 0.068);
+  }
+
+  const footerH = footer ? 42 : 12;
+  const listH = (showList && mode !== 'spotlight') ? Math.round(H * 0.16) : 0;
+  const availW = W - pad * 2;
+  const availH = H - topY - footerH - listH - pad * 0.4;
+  const boardSize = Math.min(availW, availH);
+  const startX = (W - boardSize) / 2;
+  const gap = Math.round(boardSize * 0.016);
+
+  hitRects = [];
+
+  function drawTile(idx, x, y, w, h) {
+    hitRects.push({ idx, x, y, w, h });
+    const item = tiles[idx];
+    const isSel = !forExport && idx === selectedIdx;
+
+    ctx.save();
+    if (overlay === 'polaroid') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, w, h);
+      const p = Math.max(4, w * 0.045);
+      x += p; y += p; w -= p * 2; h -= p * 3.2;
+    }
+
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(x, y, w, h);
+
+    if (item && item.img) {
+      ctx.save();
+      ctx.filter = filterMode;
+      const iw = item.img.width, ih = item.img.height;
+      const scale = Math.max(w / iw, h / ih);
+      const dw = iw * scale, dh = ih * scale;
+      ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      ctx.drawImage(item.img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      ctx.restore();
+
+      if (overlay === 'cd') {
+        const g = ctx.createLinearGradient(x, y, x + w * 0.07, y);
+        g.addColorStop(0, 'rgba(0,0,0,0.55)');
+        g.addColorStop(1, 'rgba(255,255,255,0.25)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, w * 0.07, h);
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.font = 'bold ' + Math.round(Math.min(w, h) * 0.18) + 'px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mode === 'year12' ? MONTHS_PL[idx] : (idx + 1), x + w / 2, y + h / 2);
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    if (showNumbers || (mode === 'podium' && idx < 3)) {
+      const podiumCols = ['#FFD700', '#D0D7DE', '#CD7F32'];
+      ctx.fillStyle = (mode === 'podium' && idx < 3) ? podiumCols[idx] : 'rgba(10,10,15,0.75)';
+      ctx.fillRect(x + 6, y + 6, 38, 26);
+      ctx.fillStyle = (mode === 'podium' && idx < 3) ? '#000' : '#fff';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('#' + (idx + 1), x + 25, y + 24);
+    }
+
+    if (mode === 'year12' && item && item.img) {
+      ctx.fillStyle = 'rgba(10,10,15,0.75)';
+      ctx.fillRect(x + w - 84, y + 6, 78, 24);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(MONTHS_PL[idx], x + w - 45, y + 22);
+    }
+
+    if (isSel) {
+      ctx.strokeStyle = '#4f8cff';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    }
+    ctx.restore();
+  }
+
+  if (mode === 'mosaic') {
+    const sw = (boardSize - gap * 3) / 4;
+    const hw = sw * 2 + gap;
+    drawTile(0, startX, topY, hw, hw);
+    drawTile(1, startX + hw + gap, topY, sw, sw);
+    drawTile(2, startX + hw + gap + sw + gap, topY, sw, sw);
+    drawTile(3, startX + hw + gap, topY + sw + gap, sw, sw);
+    drawTile(4, startX + hw + gap + sw + gap, topY + sw + gap, sw, sw);
+    for (let i = 0; i < 4; i++) drawTile(5 + i, startX + i * (sw + gap), topY + hw + gap, sw, sw);
+  } else if (mode === 'podium') {
+    const topW = (boardSize - gap * 2) / 3;
+    for (let i = 0; i < 3; i++) drawTile(i, startX + i * (topW + gap), topY, topW, topW);
+    const subW = (boardSize - gap * 4) / 5;
+    for (let i = 0; i < 5; i++) drawTile(3 + i, startX + i * (subW + gap), topY + topW + gap, subW, subW);
+    for (let i = 0; i < 5; i++) drawTile(8 + i, startX + i * (subW + gap), topY + topW + gap + subW + gap, subW, subW);
+  } else if (mode === 'spotlight') {
+    drawTile(0, startX, topY, boardSize, boardSize);
+  } else {
+    const tw = (boardSize - gap * (cols - 1)) / cols;
+    const th = (boardSize - gap * (rows - 1)) / rows;
+    const sz = Math.min(tw, th);
+    const gridW = sz * cols + gap * (cols - 1);
+    const gx = (W - gridW) / 2;
+    let i = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        drawTile(i++, gx + c * (sz + gap), topY + r * (sz + gap), sz, sz);
+      }
+    }
+  }
+
+  // Lista tytułów pod siatką
+  if (showList && mode !== 'spotlight') {
+    const listY = topY + boardSize + 26;
+    ctx.fillStyle = fg;
+    ctx.font = '15px sans-serif';
+    ctx.textAlign = 'left';
+    const filled = tiles.slice(0, total).map((t, i) => t.title ? `${i + 1}. ${t.title}` : '').filter(Boolean);
+    const half = Math.ceil(filled.length / 2);
+    filled.slice(0, 12).forEach((txt, i) => {
+      const colX = i < half ? pad : W / 2 + 10;
+      const rowY = listY + (i % half) * 21;
+      if (rowY < H - footerH) ctx.fillText(txt.slice(0, 38), colX, rowY);
+    });
+  }
+
+  // Stopka
+  if (footer) {
+    ctx.fillStyle = fg;
+    ctx.globalAlpha = 0.65;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(footer, W - pad, H - 16);
+    ctx.globalAlpha = 1.0;
+  }
+}
+
+// Dotyk na podglądzie (zaznaczanie / dwuklik = galeria)
+document.getElementById('boardCanvas').addEventListener('click', e => {
+  const canvas = e.target;
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+  for (const r of hitRects) {
+    if (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h) {
+      const now = Date.now();
+      selectedIdx = r.idx;
+      updateSelLabel();
+      render();
+      if (lastTapIdx === r.idx && (now - lastTapTime) < 350) {
+        document.getElementById('fileSingle').click();
+      }
+      lastTapIdx = r.idx;
+      lastTapTime = now;
+      break;
+    }
+  }
+});
+
+function exportImage(fmt = 'png') {
+  render(true);
+  const canvas = document.getElementById('boardCanvas');
+  const mime = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
+  const url = canvas.toDataURL(mime, 0.94);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'okladzina_mobile.' + fmt;
+  a.click();
+  render(false);
+  showToast('Zapisano obraz (' + fmt.toUpperCase() + ').');
+}
+
+function copyTextList() {
+  const n = getSlotCount();
+  const lines = tiles.slice(0, n).map((t, i) => t.title ? `${i + 1}. ${t.title}` : '').filter(Boolean);
+  if (!lines.length) { showToast('Brak podpisanych okładek.'); return; }
+  navigator.clipboard?.writeText(lines.join('\n')).then(() => showToast('Skopiowano listę tekstową.'));
+}
+
+
+async function shareToFacebook() {
+  render(true);
+  const canvas = document.getElementById('boardCanvas');
+  const title = document.getElementById('chartTitle').value.trim() || 'Moja plansza okładek';
+  const n = getSlotCount();
+  const lines = tiles.slice(0, n).map((t, i) => t.title ? `${i + 1}. ${t.title}` : '').filter(Boolean);
+  const caption = title + (lines.length ? '\n\n' + lines.join('\n') : '') + '\n\n#OKŁADZINA #OGŚ';
+
+  try {
+    if (navigator.clipboard) await navigator.clipboard.writeText(caption);
+  } catch (e) {}
+
+  canvas.toBlob(async blob => {
+    render(false);
+    if (!blob) { showToast('Błąd generowania obrazu.'); return; }
+    const file = new File([blob], 'okladzina_facebook.png', { type: 'image/png' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: title,
+          text: caption
+        });
+        showToast('Opis skopiowany — wklej go w poście na Facebooku.');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // Fallback: zapisz plik i otwórz Facebooka
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'okladzina_facebook.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    showToast('Zapisano obraz i skopiowano opis. Otwieram Facebooka...');
+    window.open('https://m.facebook.com/', '_blank');
+  }, 'image/png', 0.95);
+}
+
+render();
+</script>
+</body>
+</html>

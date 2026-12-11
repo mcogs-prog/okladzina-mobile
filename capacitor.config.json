@@ -1,0 +1,9 @@
+{
+  "appId": "pl.ogs.okladzina",
+  "appName": "OKŁADZINA",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
