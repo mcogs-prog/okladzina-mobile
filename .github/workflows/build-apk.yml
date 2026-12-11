@@ -34,6 +34,8 @@ jobs:
 
       - name: Podmiana ikony aplikacji OKŁADZINA
         run: |
+          pip install pillow
+          python3 - << 'EOF'
           python3 - << 'EOF'
           import os
           from PIL import Image, ImageDraw
