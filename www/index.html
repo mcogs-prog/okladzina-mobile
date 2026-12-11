@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>OKŁADZINA Mobile 1.3</title>
+<title>OKŁADZINA Mobile 1.4</title>
 <style>
   :root {
     --bg: #121218;
@@ -121,7 +121,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">OKŁADZINA <span>Mobile 1.3</span></div>
+  <div class="brand">OKŁADZINA <span>Mobile 1.4</span></div>
   <div class="hdr-btns">
     <span class="shield-pill" id="shieldPill">OGŚ OK</span>
     <button class="btn-sm" id="btnTheme" onclick="toggleTheme()">☀/☾</button>
@@ -208,8 +208,11 @@
     <div id="tab-search" class="tab-content">
       <div class="sec-title">Szukaj okładek online</div>
       <div class="row">
-        <select id="searchSource" style="flex:0 0 115px">
-          <option value="itunes">Muzyka</option>
+        <select id="searchSource" style="flex:0 0 135px">
+          <option value="music_all">Muzyka (Wszystkie)</option>
+          <option value="itunes">Muzyka: iTunes</option>
+          <option value="deezer">Muzyka: Deezer</option>
+          <option value="musicbrainz">Muzyka: MusicBrainz</option>
           <option value="movie">Filmy</option>
           <option value="books">Książki</option>
         </select>
@@ -236,7 +239,7 @@
       </div>
       <div class="sec-title">Informacje</div>
       <div style="font-size:12px; color:var(--muted); line-height:1.5">
-        <strong>OKŁADZINA Mobile 1.3.0</strong> (Android)<br>
+        <strong>OKŁADZINA Mobile 1.4.0</strong> (Android)<br>
         Twórca: <strong>OGŚ</strong> (github.com/mcogs-prog)<br>
         Dotknij dowolnego kafelka na podglądzie, aby go zaznaczyć. Dwuklik otwiera galerię zdjęć.
       </div>
@@ -363,14 +366,69 @@ function clearAll() {
   render();
 }
 
-// Wyszukiwarka online (iTunes + OpenLibrary)
+// Pomocnik JSONP dla Deezer (omija blokadę CORS)
+function fetchDeezerJsonp(q) {
+  return new Promise((resolve) => {
+    const cbName = 'dzCb_' + Math.random().toString(36).slice(2);
+    const script = document.createElement('script');
+    const timer = setTimeout(() => { cleanup(); resolve([]); }, 6000);
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[cbName] = (data) => {
+      cleanup();
+      const items = (data && data.data ? data.data : []).map(x => ({
+        title: (x.artist && x.artist.name ? x.artist.name + ' — ' : '') + (x.title || ''),
+        url: x.cover_xl || x.cover_big || x.cover_medium || '',
+        srcTag: 'Deezer'
+      })).filter(x => x.url);
+      resolve(items);
+    };
+    script.onerror = () => { cleanup(); resolve([]); };
+    script.src = 'https://api.deezer.com/search/album?q=' + encodeURIComponent(q) + '&limit=12&output=jsonp&callback=' + cbName;
+    document.body.appendChild(script);
+  });
+}
+
+async function fetchItunes(q, entity = 'album') {
+  try {
+    const r = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=' + entity + '&limit=12');
+    const d = await r.json();
+    return (d.results || []).map(x => ({
+      title: (x.artistName ? x.artistName + ' — ' : '') + (x.collectionName || x.trackName || ''),
+      url: (x.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
+      srcTag: 'iTunes'
+    })).filter(x => x.url);
+  } catch (e) { return []; }
+}
+
+async function fetchMusicBrainz(q) {
+  try {
+    const r = await fetch('https://musicbrainz.org/ws/2/release-group/?query=' + encodeURIComponent(q) + '&fmt=json&limit=10', {
+      headers: { 'Accept': 'application/json' }
+    });
+    const d = await r.json();
+    return (d['release-groups'] || []).map(x => {
+      const artist = (x['artist-credit'] && x['artist-credit'][0] && x['artist-credit'][0].name) ? x['artist-credit'][0].name + ' — ' : '';
+      return {
+        title: artist + (x.title || ''),
+        url: 'https://coverartarchive.org/release-group/' + x.id + '/front-500',
+        srcTag: 'MusicBrainz'
+      };
+    });
+  } catch (e) { return []; }
+}
+
+// Wyszukiwarka online (iTunes + Deezer + MusicBrainz + OpenLibrary)
 async function searchOnline() {
   const q = document.getElementById('searchInput').value.trim();
   if (!q) return;
   const src = document.getElementById('searchSource').value;
   const status = document.getElementById('searchStatus');
   const list = document.getElementById('searchResults');
-  status.textContent = 'Szukam...';
+  status.textContent = 'Szukam w bazach online...';
   list.innerHTML = '';
 
   try {
@@ -380,23 +438,43 @@ async function searchOnline() {
       const d = await r.json();
       items = (d.docs || []).filter(x => x.cover_i).map(x => ({
         title: (x.author_name ? x.author_name[0] + ' — ' : '') + x.title,
-        url: 'https://covers.openlibrary.org/b/id/' + x.cover_i + '-L.jpg'
+        url: 'https://covers.openlibrary.org/b/id/' + x.cover_i + '-L.jpg',
+        srcTag: 'OpenLibrary'
       }));
+    } else if (src === 'movie') {
+      items = await fetchItunes(q, 'movie');
+    } else if (src === 'itunes') {
+      items = await fetchItunes(q, 'album');
+    } else if (src === 'deezer') {
+      items = await fetchDeezerJsonp(q);
+    } else if (src === 'musicbrainz') {
+      items = await fetchMusicBrainz(q);
     } else {
-      const entity = src === 'movie' ? 'movie' : 'album';
-      const r = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=' + entity + '&limit=12');
-      const d = await r.json();
-      items = (d.results || []).map(x => ({
-        title: (x.artistName ? x.artistName + ' — ' : '') + (x.collectionName || x.trackName || ''),
-        url: (x.artworkUrl100 || '').replace('100x100bb', '600x600bb')
-      })).filter(x => x.url);
+      // music_all: równolegle iTunes + Deezer + MusicBrainz
+      const [it, dz, mb] = await Promise.all([
+        fetchItunes(q, 'album'),
+        fetchDeezerJsonp(q),
+        fetchMusicBrainz(q)
+      ]);
+      const seen = new Set();
+      [...it, ...dz, ...mb].forEach(x => {
+        const key = x.title.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!seen.has(key)) { seen.add(key); items.push(x); }
+      });
     }
 
-    status.textContent = 'Znaleziono: ' + items.length;
+    status.textContent = 'Znaleziono: ' + items.length + ' (dotknij, aby dodać)';
     items.forEach(it => {
       const div = document.createElement('div');
       div.className = 'search-item';
-      div.innerHTML = `<img src="${it.url}" crossorigin="anonymous"><span>${it.title}</span>`;
+      const img = document.createElement('img');
+      img.src = it.url;
+      img.crossOrigin = 'anonymous';
+      img.onerror = () => { div.style.display = 'none'; };
+      const span = document.createElement('span');
+      span.innerHTML = `${it.title} <small style="color:var(--muted);display:block;font-size:10.5px">${it.srcTag || ''}</small>`;
+      div.appendChild(img);
+      div.appendChild(span);
       div.onclick = () => addOnlineImage(it.url, it.title);
       list.appendChild(div);
     });
@@ -600,18 +678,26 @@ function render(forExport = false) {
     }
   }
 
-  // Lista tytułów pod siatką
+  // Lista tytułów pod siatką (bez urywania — pełne tytuły dopasowane do szerokości kolumny)
   if (showList && mode !== 'spotlight') {
     const listY = topY + boardSize + 26;
     ctx.fillStyle = fg;
-    ctx.font = '15px sans-serif';
     ctx.textAlign = 'left';
     const filled = tiles.slice(0, total).map((t, i) => t.title ? `${i + 1}. ${t.title}` : '').filter(Boolean);
     const half = Math.ceil(filled.length / 2);
-    filled.slice(0, 12).forEach((txt, i) => {
-      const colX = i < half ? pad : W / 2 + 10;
-      const rowY = listY + (i % half) * 21;
-      if (rowY < H - footerH) ctx.fillText(txt.slice(0, 38), colX, rowY);
+    const colGap = 24;
+    const colW = (W - pad * 2 - colGap) / 2;
+    const availListH = Math.max(40, (H - footerH - 8) - listY);
+    const lineH = Math.min(22, Math.max(15, Math.floor(availListH / Math.max(1, half))));
+    const baseFont = Math.min(15, Math.max(11, lineH - 5));
+
+    filled.forEach((txt, i) => {
+      const colX = i < half ? pad : (pad + colW + colGap);
+      const rowY = listY + (i % half) * lineH;
+      if (rowY < H - footerH) {
+        ctx.font = baseFont + 'px sans-serif';
+        ctx.fillText(txt, colX, rowY, colW);
+      }
     });
   }
 
