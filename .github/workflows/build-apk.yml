@@ -36,7 +36,6 @@ jobs:
         run: |
           pip install pillow
           python3 - << 'EOF'
-          python3 - << 'EOF'
           import os
           from PIL import Image, ImageDraw
           if os.path.isfile("www/icon-512.png"):
